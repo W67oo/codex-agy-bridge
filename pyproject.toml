@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codex-agy-bridge"
+version = "0.2.0"
+description = "Hardened Windows bidirectional MCP bridge, resident task daemon, CLI, and native desktop GUI for OpenAI Codex CLI and Google Antigravity (AGY CLI)."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=1.20.0",
+]
+
+[project.scripts]
+codex-agy-bridge = "bridge:main"
+codex-agy-daemon = "daemon:main"
+codex-agy-cli = "cli:main"
+codex-agy-gui = "gui:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+py-modules = [
+    "bridge",
+    "cli",
+    "daemon",
+    "gui",
+    "job_wrapper",
+    "sandbox_runner",
+    "security",
+    "session_store",
+    "task_store",
+    "win_isolation",
+]
