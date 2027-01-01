@@ -41,55 +41,110 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest().upper()
 
 
-def _new_args(target: str, authorized_root: str) -> list[str]:
+def _new_args(target: str, authorized_root: str, install_dir: Path, control_dir: Path) -> list[str]:
     return [
         '-I', '-B', '-X', 'utf8',
-        str(INSTALL_DIR / 'bridge.py'),
+        str(install_dir / 'bridge.py'),
         target,
         '--authorized-root', authorized_root,
-        '--control-dir', str(CONTROL_DIR),
+        '--control-dir', str(control_dir),
     ]
 
 
-def _update_agy_mcp_config(authorized_root: str, *, dry_run: bool) -> str:
-    data = json.loads(AGY_MCP_CFG.read_text('utf-8'))
+def _update_agy_mcp_config(
+    authorized_root: str,
+    *,
+    install_dir: Path,
+    control_dir: Path,
+    python_exe: str,
+    dry_run: bool,
+) -> str:
+    new_args = _new_args('codex', authorized_root, install_dir, control_dir)
+    if AGY_MCP_CFG.is_file():
+        data = json.loads(AGY_MCP_CFG.read_text('utf-8'))
+        action = 'updated'
+    else:
+        data = {}
+        action = 'created'
     srv = data.setdefault('mcpServers', {}).setdefault('codex_bridge', {})
-    new_args = _new_args('codex', authorized_root)
     old_args = srv.get('args')
+    if not srv.get('command'):
+        srv['command'] = python_exe
     srv['args'] = new_args
     out = json.dumps(data, ensure_ascii=False, indent=2) + '\n'
     if not dry_run:
+        AGY_MCP_CFG.parent.mkdir(parents=True, exist_ok=True)
         AGY_MCP_CFG.write_text(out, encoding='utf-8')
-    return f'AGY mcp_config.json args: {old_args} -> {new_args}'
+    return f'AGY mcp_config.json ({action}) args: {old_args} -> {new_args}'
 
 
-def _update_codex_config(authorized_root: str, *, dry_run: bool) -> str:
-    text = CODEX_CFG.read_text('utf-8')
-    new_args = _new_args('agy', authorized_root)
+def _update_codex_config(
+    authorized_root: str,
+    *,
+    install_dir: Path,
+    control_dir: Path,
+    python_exe: str,
+    dry_run: bool,
+) -> str:
+    new_args = _new_args('agy', authorized_root, install_dir, control_dir)
     toml_args = 'args = [' + ', '.join(json.dumps(x) for x in new_args) + ']'
-    pattern = re.compile(
-        r'(\[mcp_servers\.agy_bridge\][^\[]*?)(^args\s*=\s*\[[^\n]*\])',
-        flags=re.MULTILINE | re.DOTALL,
-    )
-    m = pattern.search(text)
-    if not m:
-        raise RuntimeError('Could not locate [mcp_servers.agy_bridge] args line in Codex config.toml')
-    old_line = m.group(2)
-    updated = text[:m.start(2)] + toml_args + text[m.end(2):]
+    toml_cmd = f'command = {json.dumps(python_exe)}'
+    if CODEX_CFG.is_file():
+        text = CODEX_CFG.read_text('utf-8')
+        pattern = re.compile(
+            r'(\[mcp_servers\.agy_bridge\][^\[]*?)(^args\s*=\s*\[[^\n]*\])',
+            flags=re.MULTILINE | re.DOTALL,
+        )
+        m = pattern.search(text)
+        if m:
+            old_line = m.group(2)
+            updated = text[:m.start(2)] + toml_args + text[m.end(2):]
+            action = 'updated'
+        elif '[mcp_servers.agy_bridge]' in text:
+            raise RuntimeError(
+                'Found [mcp_servers.agy_bridge] in Codex config.toml but could not locate its args line'
+            )
+        else:
+            sep = '\n\n' if text and not text.endswith('\n\n') else ''
+            if text and not text.endswith('\n'):
+                sep = '\n\n'
+            updated = f'{text}{sep}[mcp_servers.agy_bridge]\n{toml_cmd}\n{toml_args}\n'
+            old_line = None
+            action = 'appended'
+    else:
+        updated = f'[mcp_servers.agy_bridge]\n{toml_cmd}\n{toml_args}\n'
+        old_line = None
+        action = 'created'
     if not dry_run:
+        CODEX_CFG.parent.mkdir(parents=True, exist_ok=True)
         CODEX_CFG.write_text(updated, encoding='utf-8')
-    return f'Codex config.toml args: {old_line} -> {toml_args}'
+    return f'Codex config.toml ({action}) args: {old_line} -> {toml_args}'
 
 
-def backup_current() -> Path:
+def backup_current(
+    install_dir: Path = INSTALL_DIR,
+    *,
+    host: str = 'all',
+    skip_config: bool = False,
+) -> Path | None:
+    targets = [install_dir / name for name in MODULES]
+    if not skip_config:
+        if host in ('all', 'agy'):
+            targets.append(AGY_MCP_CFG)
+        if host in ('all', 'codex'):
+            targets.append(CODEX_CFG)
+    existing = [src for src in targets if src.is_file()]
+    if not existing:
+        return None
     ts = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
-    bdir = INSTALL_DIR / f'backup-deploy-{ts}'
+    bdir = install_dir / f'backup-deploy-{ts}'
+    suffix = 2
+    while bdir.exists():
+        bdir = install_dir / f'backup-deploy-{ts}-{suffix}'
+        suffix += 1
     bdir.mkdir(parents=True, exist_ok=False)
     manifest: list[dict] = []
-    targets = [INSTALL_DIR / name for name in MODULES] + [AGY_MCP_CFG, CODEX_CFG]
-    for src in targets:
-        if not src.is_file():
-            continue
+    for src in existing:
         dst = bdir / src.name
         shutil.copy2(src, dst)
         orig_sha = sha256_file(src)
@@ -106,29 +161,46 @@ def backup_current() -> Path:
     return bdir
 
 
-def do_apply(authorized_root: str, *, dry_run: bool) -> int:
+def do_apply(
+    authorized_root: str,
+    *,
+    dry_run: bool,
+    install_dir: Path = INSTALL_DIR,
+    control_dir: Path = CONTROL_DIR,
+    python_exe: str | None = None,
+    host: str = 'all',
+    skip_config: bool = False,
+) -> int:
     sys.path.insert(0, str(SRC_DIR))
     from security import canonicalize_local_dir
 
+    py_exe = python_exe or sys.executable
     if dry_run:
-        canon_ctrl = CONTROL_DIR.resolve()
-        canon_root = canonicalize_local_dir(authorized_root, forbidden_overlap=[INSTALL_DIR, canon_ctrl])
+        canon_install = install_dir.resolve()
+        canon_ctrl = control_dir.resolve()
+        canon_root = canonicalize_local_dir(authorized_root, forbidden_overlap=[canon_install, canon_ctrl])
     else:
-        CONTROL_DIR.mkdir(parents=True, exist_ok=True)
-        canon_ctrl = canonicalize_local_dir(str(CONTROL_DIR), forbidden_overlap=[INSTALL_DIR])
-        canon_root = canonicalize_local_dir(authorized_root, forbidden_overlap=[INSTALL_DIR, canon_ctrl])
+        install_dir.mkdir(parents=True, exist_ok=True)
+        control_dir.mkdir(parents=True, exist_ok=True)
+        canon_install = canonicalize_local_dir(str(install_dir), forbidden_overlap=[])
+        canon_ctrl = canonicalize_local_dir(str(control_dir), forbidden_overlap=[canon_install])
+        canon_root = canonicalize_local_dir(authorized_root, forbidden_overlap=[canon_install, canon_ctrl])
 
     print(f'Mode: {"DRY-RUN" if dry_run else "APPLY"}')
-    print(f'Install dir : {INSTALL_DIR}')
+    print(f'Install dir : {canon_install}')
     print(f'Control dir : {canon_ctrl}')
     print(f'Auth root   : {canon_root}')
+    print(f'Python      : {py_exe}')
 
     if not dry_run:
-        bdir = backup_current()
-        print(f'Backup saved: {bdir}')
+        bdir = backup_current(canon_install, host=host, skip_config=skip_config)
+        if bdir:
+            print(f'Backup saved: {bdir}')
+        else:
+            print('Backup saved: none (fresh install)')
         for name in MODULES:
             src = SRC_DIR / name
-            dst = INSTALL_DIR / name
+            dst = canon_install / name
             shutil.copy2(src, dst)
             assert sha256_file(src) == sha256_file(dst), f'Hash mismatch after copy: {name}'
             print(f'Deployed {name} ({sha256_file(dst)[:12]})')
@@ -137,8 +209,26 @@ def do_apply(authorized_root: str, *, dry_run: bool) -> int:
             src = SRC_DIR / name
             print(f'Would deploy {name} ({sha256_file(src)[:12]})')
 
-    print(_update_agy_mcp_config(str(canon_root), dry_run=dry_run))
-    print(_update_codex_config(str(canon_root), dry_run=dry_run))
+    if skip_config:
+        print('Skipped host MCP config updates (--skip-config).')
+        return 0
+
+    if host in ('all', 'agy'):
+        print(_update_agy_mcp_config(
+            str(canon_root),
+            install_dir=canon_install,
+            control_dir=canon_ctrl,
+            python_exe=py_exe,
+            dry_run=dry_run,
+        ))
+    if host in ('all', 'codex'):
+        print(_update_codex_config(
+            str(canon_root),
+            install_dir=canon_install,
+            control_dir=canon_ctrl,
+            python_exe=py_exe,
+            dry_run=dry_run,
+        ))
     return 0
 
 
@@ -146,16 +236,18 @@ def do_rollback(backup_dir: str) -> int:
     bdir = Path(backup_dir).resolve()
     manifest = json.loads((bdir / 'manifest.json').read_text('utf-8'))
     present_names = {entry['name'] for entry in manifest}
+    inferred_install_dir = bdir.parent
     for entry in manifest:
         src = bdir / entry['name']
         dst = Path(entry['path'])
         assert sha256_file(src) == entry['sha256'], f'Corrupted backup file: {src}'
+        dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
         assert sha256_file(dst) == entry['sha256'], f'Restore hash mismatch: {dst}'
         print(f'Restored {dst} ({entry["sha256"][:12]})')
     for name in MODULES:
         if name not in present_names:
-            extra = INSTALL_DIR / name
+            extra = inferred_install_dir / name
             if extra.is_file():
                 extra.unlink()
                 print(f'Removed newly added module {extra}')
@@ -167,12 +259,25 @@ def main() -> int:
     sub = parser.add_subparsers(dest='cmd', required=True)
     p_app = sub.add_parser('apply')
     p_app.add_argument('--authorized-root', required=True)
+    p_app.add_argument('--install-dir', default=str(INSTALL_DIR))
+    p_app.add_argument('--control-dir', default=str(CONTROL_DIR))
+    p_app.add_argument('--python', dest='python_exe', default=None)
+    p_app.add_argument('--host', choices=('all', 'agy', 'codex'), default='all')
+    p_app.add_argument('--skip-config', action='store_true')
     p_app.add_argument('--dry-run', action='store_true')
     p_rb = sub.add_parser('rollback')
     p_rb.add_argument('backup_dir')
     args = parser.parse_args()
     if args.cmd == 'apply':
-        return do_apply(args.authorized_root, dry_run=args.dry_run)
+        return do_apply(
+            args.authorized_root,
+            dry_run=args.dry_run,
+            install_dir=Path(args.install_dir),
+            control_dir=Path(args.control_dir),
+            python_exe=args.python_exe,
+            host=args.host,
+            skip_config=args.skip_config,
+        )
     return do_rollback(args.backup_dir)
 
 
