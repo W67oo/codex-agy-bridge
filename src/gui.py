@@ -1,4 +1,4 @@
-"""Modern dark card-based native Windows desktop GUI for codex-agy-bridge.
+"""Monet light-theme native Windows desktop GUI for codex-agy-bridge.
 
 Zero third-party dependencies, zero network ports, direct local SQLite + daemon control.
 Closing this window NEVER stops the resident background daemon or running tasks.
@@ -45,46 +45,52 @@ def _detect_default_auth_root() -> str:
     return ''
 
 PALETTE = {
-    'bg': '#0B0E14',
-    'sidebar': '#10141D',
-    'card': '#141923',
-    'card_hover': '#1A2130',
-    'card_sel': '#1B2740',
-    'elevated': '#19202D',
-    'input': '#0D1017',
-    'border': '#1F2736',
-    'border_hi': '#33415C',
-    'text': '#EDF1F7',
-    'text_sub': '#C2CCE0',
-    'muted': '#7B879E',
-    'accent': '#4F8CFF',
-    'accent_bg': '#2563EB',
-    'accent_hover': '#3B82F6',
-    'danger_bg': '#2C1519',
-    'danger_hover': '#3F1C22',
-    'danger_fg': '#FF807A',
-    'danger_bd': '#5C262C',
-    'btn_bg': '#1A212E',
-    'btn_hover': '#242D3E',
-    'btn_dis_bg': '#131720',
-    'btn_dis_fg': '#4C566A',
-    'green': '#3EE08F',
-    'red': '#FF7570',
+    # Monet Light (Giverny / Water Lilies) — airy ivory paper & misty botanical accents
+    'bg': '#F6F4EF',             # warm linen ivory canvas
+    'sidebar': '#EFECE5',        # soft parchment header & rail
+    'card': '#FFFFFF',           # porcelain white cards
+    'card_hover': '#F3F6F9',     # hint of pond mist on hover
+    'card_sel': '#E6EEF5',       # Giverny sky-blue wash
+    'elevated': '#E8E4DC',       # soft warm stone tray
+    'input': '#FAF9F6',          # warm alabaster code/timeline surface
+    'field': '#FFFFFF',          # floating white search pill
+    'border': '#E2DDD3',         # delicate warm hairline
+    'border_hi': '#89A6C4',      # Monet iris blue focus border
+    'text': '#2B323E',           # soft slate ink (never harsh #000)
+    'text_sub': '#525B6B',       # dusk slate body text
+    'muted': '#7D8492',          # misty violet-grey metadata
+    'accent': '#4E7496',         # Monet pond blue
+    'accent_bg': '#4E7496',      # primary filled button
+    'accent_hover': '#3F617F',   # primary hover
+    'on_primary': '#FFFFFF',     # crisp white ink on pond blue
+    'primary_container': '#FFFFFF',
+    'on_primary_container': '#2E5170',
+    'danger_bg': '#F6E6E7',      # muted lotus rose
+    'danger_hover': '#EDD6D8',
+    'danger_fg': '#9A4047',      # poppy ink
+    'danger_bd': '#E4C4C7',
+    'btn_bg': '#FFFFFF',         # clean porcelain secondary button
+    'btn_hover': '#F0ECE4',
+    'btn_dis_bg': '#F0EDE7',
+    'btn_dis_fg': '#ABA8A1',
+    'green': '#4A8969',          # water-lily sage
+    'red': '#C16269',            # dusty rose
+    'lotus': '#C98A95',          # soft lotus blossom accent
 }
 
 STATUS_META = {
-    'completed': ('已完成', '#122B22', '#3EE08F', '#2ECC71'),
-    'running': ('执行中', '#142748', '#6DA8FF', '#4F8CFF'),
-    'queued': ('排队中', '#2D2312', '#F5C16C', '#F0AD4E'),
-    'cancelling': ('取消中', '#2D2312', '#F5C16C', '#F0AD4E'),
-    'needs_check': ('待核查', '#302110', '#FFB961', '#F59E0B'),
-    'failed': ('失败', '#2F1619', '#FF8A85', '#E5534B'),
-    'cancelled': ('已取消', '#26181D', '#E0868A', '#C96066'),
+    'completed': ('已完成', '#E3EFE8', '#2E6A4E', '#579876'),
+    'running': ('执行中', '#E2ECF5', '#345B80', '#5A89B4'),
+    'queued': ('排队中', '#F6EFE0', '#8A6421', '#C99A44'),
+    'cancelling': ('取消中', '#F6EFE0', '#8A6421', '#C99A44'),
+    'needs_check': ('待核查', '#F7EAE0', '#96542B', '#CF8354'),
+    'failed': ('失败', '#F6E5E6', '#9C4148', '#C86A71'),
+    'cancelled': ('已取消', '#ECE8F2', '#5D4D75', '#8C7AA6'),
 }
 
 TARGET_META = {
-    'agy': ('AGY', '#162544', '#7EB3FF'),
-    'codex': ('Codex', '#122A24', '#58E0B0'),
+    'agy': ('AGY', '#E4EDF6', '#355D82'),
+    'codex': ('Codex', '#E3EFE9', '#2E6750'),
 }
 
 EVENT_LABELS = {
@@ -133,7 +139,7 @@ def _enable_windows_chrome(root: tk.Misc) -> None:
     try:
         root.update_idletasks()
         hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
-        val = ctypes.c_int(1)
+        val = ctypes.c_int(0)  # Light title bar to match Monet ivory header
         for attr in (20, 19):
             ctypes.windll.dwmapi.DwmSetWindowAttribute(
                 hwnd, attr, ctypes.byref(val), ctypes.sizeof(val)
@@ -142,18 +148,33 @@ def _enable_windows_chrome(root: tk.Misc) -> None:
         pass
 
 
+import math
+
+
 def _round_rect(canvas: tk.Canvas, x1: float, y1: float, x2: float, y2: float, r: float, **kw) -> int:
     r = max(0.0, min(r, (x2 - x1) / 2.0, (y2 - y1) / 2.0))
-    pts = [
-        x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r,
-        x2, y2 - r, x2, y2, x2 - r, y2, x1 + r, y2,
-        x1, y2, x1, y2 - r, x1, y1 + r, x1, y1,
-    ]
-    return canvas.create_polygon(pts, smooth=True, splinesteps=24, **kw)
+    if r < 0.5:
+        return canvas.create_rectangle(x1, y1, x2, y2, **kw)
+    steps = 12
+    pts: list[float] = []
+    # True circular-arc corners for silky smooth anti-aliased curves (no pinched splines)
+    corners = (
+        (x2 - r, y1 + r, -90.0, 0.0),     # top-right
+        (x2 - r, y2 - r, 0.0, 90.0),      # bottom-right
+        (x1 + r, y2 - r, 90.0, 180.0),    # bottom-left
+        (x1 + r, y1 + r, 180.0, 270.0),   # top-left
+    )
+    for cx, cy, start, end in corners:
+        for i in range(steps + 1):
+            ang = math.radians(start + (end - start) * (i / steps))
+            pts.extend((cx + r * math.cos(ang), cy + r * math.sin(ang)))
+    kw.pop('smooth', None)
+    kw.pop('splinesteps', None)
+    return canvas.create_polygon(pts, **kw)
 
 
 class RoundedButton(tk.Canvas):
-    """Smooth rounded-corner flat button with hover and disabled states."""
+    """Material Design 3 capsule/pill button with filled, tonal, danger, and outlined states."""
 
     def __init__(
         self,
@@ -163,8 +184,8 @@ class RoundedButton(tk.Canvas):
         *,
         variant: str = 'ghost',
         width: int = 92,
-        height: int = 32,
-        radius: int = 8,
+        height: int = 34,
+        radius: int | None = None,
         font=FONT_UI_BOLD,
         bg_outer: str | None = None,
     ) -> None:
@@ -175,7 +196,7 @@ class RoundedButton(tk.Canvas):
         self._variant = variant
         self._bw = width
         self._bh = height
-        self._r = radius
+        self._r = (height / 2.0) if radius is None else radius
         self._font = font
         self._hover = False
         self._enabled = True
@@ -190,13 +211,18 @@ class RoundedButton(tk.Canvas):
             return PALETTE['btn_dis_bg'], PALETTE['border'], PALETTE['btn_dis_fg']
         if self._variant == 'primary':
             bg = PALETTE['accent_hover'] if self._hover else PALETTE['accent_bg']
-            return bg, bg, '#FFFFFF'
+            return bg, bg, PALETTE['on_primary']
         if self._variant == 'danger':
             bg = PALETTE['danger_hover'] if self._hover else PALETTE['danger_bg']
             return bg, PALETTE['danger_bd'], PALETTE['danger_fg']
+        if self._variant == 'tonal':
+            bg = '#D9E5F0' if self._hover else '#E4EDF5'
+            return bg, '#CBD9E6', PALETTE['on_primary_container']
+        # Clean porcelain outlined button
         bg = PALETTE['btn_hover'] if self._hover else PALETTE['btn_bg']
         bd = PALETTE['border_hi'] if self._hover else PALETTE['border']
-        return bg, bd, PALETTE['text']
+        fg = PALETTE['on_primary_container'] if self._hover else PALETTE['text']
+        return bg, bd, fg
 
     def _draw(self) -> None:
         self.delete('all')
@@ -213,8 +239,9 @@ class RoundedButton(tk.Canvas):
             self._draw()
 
     def set_text(self, text: str) -> None:
-        self._text = text
-        self._draw()
+        if self._text != text:
+            self._text = text
+            self._draw()
 
     def _on_enter(self, _e) -> None:
         if self._enabled:
@@ -263,6 +290,10 @@ class PillBadge(tk.Canvas):
         dot: str | None = None,
         bg_outer: str | None = None,
     ) -> None:
+        sig = (text, bg_fill, fg, dot, bg_outer)
+        if getattr(self, '_badge_sig', None) == sig:
+            return
+        self._badge_sig = sig
         if bg_outer:
             self.configure(bg=bg_outer)
         self.delete('all')
@@ -283,31 +314,119 @@ class PillBadge(tk.Canvas):
         self.create_text(tx, self._pill_h / 2, text=text, fill=fg, font=self._pill_font, anchor='w')
 
 
-class SegmentedBar(tk.Frame):
-    """Modern pill-style segmented tab/filter control."""
+class RoundedCard(tk.Canvas):
+    """Smooth anti-aliased rounded container with an embedded inner tk.Frame."""
 
-    def __init__(self, parent, options: list[tuple[str, str]], initial: str, on_change, *, bg_outer: str | None = None) -> None:
+    def __init__(
+        self,
+        parent,
+        *,
+        bg_fill: str | None = None,
+        outline: str | None = None,
+        radius: int = 16,
+        padx: int = 16,
+        pady: int = 14,
+        bg_outer: str | None = None,
+        fixed_height: int | None = None,
+    ) -> None:
+        self._outer = bg_outer or parent.cget('bg')
+        self._fill = bg_fill if bg_fill is not None else PALETTE['card']
+        self._outline = outline if outline is not None else PALETTE['border']
+        self._r = radius
+        self._padx = padx
+        self._pady = pady
+        self._fixed_h = fixed_height
+        self._auto_h = fixed_height is None
+        init_h = fixed_height if fixed_height is not None else 60
+        super().__init__(parent, bg=self._outer, highlightthickness=0, bd=0, height=init_h, width=60)
+        self.body = tk.Frame(self, bg=self._fill, bd=0, highlightthickness=0)
+        self._win = self.create_window(padx, pady, window=self.body, anchor='nw')
+        self._cw = 0
+        self._ch = 0
+        self.bind('<Configure>', self._on_resize)
+        if self._auto_h:
+            self.body.bind('<Configure>', self._on_body_resize)
+
+    def _draw_bg(self) -> None:
+        self.delete('rc_bg')
+        if self._cw < 4 or self._ch < 4:
+            return
+        w_line = 1 if self._outline else 0
+        _round_rect(
+            self, 1, 1, self._cw - 1, self._ch - 1, self._r,
+            fill=self._fill, outline=(self._outline or ''), width=w_line, tags='rc_bg',
+        )
+        self.tag_lower('rc_bg')
+
+    def _on_resize(self, e) -> None:
+        if e.width == self._cw and e.height == self._ch:
+            return
+        self._cw = e.width
+        self._ch = e.height
+        inner_w = max(1, e.width - self._padx * 2)
+        if self._fixed_h is not None:
+            inner_h = max(1, e.height - self._pady * 2)
+            self.itemconfigure(self._win, width=inner_w, height=inner_h)
+        else:
+            self.itemconfigure(self._win, width=inner_w)
+        self._draw_bg()
+
+    def _on_body_resize(self, e) -> None:
+        desired_h = e.height + self._pady * 2 + 2
+        if desired_h != self._ch:
+            self.configure(height=desired_h)
+            self._ch = desired_h
+            self._draw_bg()
+
+    def set_style(self, *, bg_fill: str | None = None, outline: str | None = None) -> None:
+        if bg_fill is not None:
+            self._fill = bg_fill
+            self.body.configure(bg=bg_fill)
+        if outline is not None:
+            self._outline = outline
+        self._draw_bg()
+
+
+class SegmentedBar(tk.Canvas):
+    """Smooth full-capsule segmented tray with floating white active capsule."""
+
+    def __init__(
+        self,
+        parent,
+        options: list[tuple[str, str]],
+        initial: str,
+        on_change,
+        *,
+        bg_outer: str | None = None,
+        height: int = 34,
+        pad_x: int = 12,
+        expand: bool = False,
+    ) -> None:
         outer = bg_outer or parent.cget('bg')
-        super().__init__(parent, bg=PALETTE['input'], padx=3, pady=3, highlightthickness=1, highlightbackground=PALETTE['border'])
+        super().__init__(parent, bg=outer, height=height, width=10, highlightthickness=0, bd=0, cursor='hand2')
         self._seg_items = options
         self._seg_val = initial
         self._seg_cb = on_change
-        self._seg_labels: dict[str, tk.Label] = {}
-        for key, title in options:
-            lbl = tk.Label(
-                self,
-                text=title,
-                font=FONT_UI_SM_BOLD,
-                padx=11,
-                pady=4,
-                cursor='hand2',
-                bd=0,
-            )
-            lbl.pack(side='left', padx=1)
-            lbl.bind('<Button-1>', lambda _e, k=key: self.select(k))
-            lbl.bind('<Enter>', lambda _e, k=key: self._paint(hover=k))
-            lbl.bind('<Leave>', lambda _e: self._paint())
-            self._seg_labels[key] = lbl
+        self._seg_h = height
+        self._seg_pad_x = pad_x
+        self._seg_expand = expand
+        self._seg_hover: str | None = None
+        self._seg_boxes: list[tuple[str, float, float, str]] = []
+
+        # Measure natural width so pack(side='left') fits crisply
+        total = 6.0
+        for _k, title in options:
+            tmp = self.create_text(0, 0, text=title, font=FONT_UI_SM_BOLD, anchor='w')
+            bb = self.bbox(tmp)
+            self.delete(tmp)
+            tw = (bb[2] - bb[0]) if bb else len(title) * 12
+            total += tw + pad_x * 2 + 2
+        self.configure(width=int(total))
+
+        self.bind('<Configure>', lambda _e: self._paint())
+        self.bind('<Motion>', self._on_motion)
+        self.bind('<Leave>', self._on_leave)
+        self.bind('<ButtonRelease-1>', self._on_click)
         self._paint()
 
     @property
@@ -322,14 +441,70 @@ class SegmentedBar(tk.Frame):
         if not silent and self._seg_cb:
             self._seg_cb(key)
 
-    def _paint(self, hover: str | None = None) -> None:
-        for key, lbl in self._seg_labels.items():
+    def _hit(self, x: float) -> str | None:
+        for key, x1, x2, _title in self._seg_boxes:
+            if x1 <= x <= x2:
+                return key
+        return None
+
+    def _on_motion(self, e) -> None:
+        hit = self._hit(e.x)
+        if hit != self._seg_hover:
+            self._seg_hover = hit
+            self._paint()
+
+    def _on_leave(self, _e) -> None:
+        if self._seg_hover is not None:
+            self._seg_hover = None
+            self._paint()
+
+    def _on_click(self, e) -> None:
+        hit = self._hit(e.x)
+        if hit is not None:
+            self.select(hit)
+
+    def _paint(self) -> None:
+        self.delete('all')
+        w = max(self.winfo_width(), int(float(self.cget('width'))))
+        h = self._seg_h
+        if w < 10:
+            return
+        _round_rect(self, 1, 1, w - 1, h - 1, (h - 2) / 2.0, fill=PALETTE['elevated'], outline='')
+        pad = 3.0
+        n = max(1, len(self._seg_items))
+        inner_w = w - pad * 2
+        self._seg_boxes = []
+        if self._seg_expand:
+            sw = inner_w / n
+            x = pad
+            for key, title in self._seg_items:
+                self._seg_boxes.append((key, x, x + sw, title))
+                x += sw
+        else:
+            widths = []
+            for _k, title in self._seg_items:
+                tmp = self.create_text(0, 0, text=title, font=FONT_UI_SM_BOLD, anchor='w')
+                bb = self.bbox(tmp)
+                self.delete(tmp)
+                widths.append(((bb[2] - bb[0]) if bb else len(title) * 12) + self._seg_pad_x * 2)
+            scale = inner_w / max(1.0, sum(widths))
+            x = pad
+            for (key, title), raw_w in zip(self._seg_items, widths):
+                sw = raw_w * scale
+                self._seg_boxes.append((key, x, x + sw, title))
+                x += sw
+
+        r_in = (h - pad * 2) / 2.0
+        for key, x1, x2, title in self._seg_boxes:
             if key == self._seg_val:
-                lbl.configure(bg=PALETTE['accent_bg'], fg='#FFFFFF')
-            elif key == hover:
-                lbl.configure(bg=PALETTE['elevated'], fg=PALETTE['text'])
+                _round_rect(self, x1, pad, x2, h - pad, r_in, fill=PALETTE['card'], outline=PALETTE['border'], width=1)
+                fg = PALETTE['on_primary_container']
+            elif key == self._seg_hover:
+                _round_rect(self, x1, pad, x2, h - pad, r_in, fill='#F3F0EA', outline='')
+                fg = PALETTE['text']
             else:
-                lbl.configure(bg=PALETTE['input'], fg=PALETTE['muted'])
+                fg = PALETTE['text_sub']
+            self.create_text((x1 + x2) / 2.0, h / 2.0, text=title, fill=fg, font=FONT_UI_SM_BOLD)
 
 
 class BridgeGuiController:
@@ -425,6 +600,8 @@ class BridgeConsoleApp:
         self._refresh_job: str | None = None
         self._last_tasks: list[dict] = []
         self._last_detail: dict | None = None
+        self._last_cards_sig = None
+        self._last_detail_sig = None
         self._handover_target = 'agy'
         self._detail_tab = 'result'
 
@@ -439,21 +616,21 @@ class BridgeConsoleApp:
         self._schedule_refresh()
 
     def _build_logo(self, parent) -> tk.Canvas:
-        c = tk.Canvas(parent, width=30, height=30, bg=PALETTE['sidebar'], highlightthickness=0)
-        _round_rect(c, 1, 1, 29, 29, 8, fill='#17223B', outline='#2B3E68', width=1)
-        c.create_line(10, 15, 20, 15, fill='#6384B8', width=2)
-        c.create_oval(6, 11, 14, 19, fill='#4F8CFF', outline='')
-        c.create_oval(16, 11, 24, 19, fill='#3EE08F', outline='')
+        c = tk.Canvas(parent, width=34, height=34, bg=PALETTE['sidebar'], highlightthickness=0)
+        _round_rect(c, 1, 1, 33, 33, 13, fill='#E2ECF5', outline='#CFDDE9', width=1)
+        c.create_line(12, 17, 22, 17, fill=PALETTE['lotus'], width=2)
+        c.create_oval(8, 13, 16, 21, fill=PALETTE['accent'], outline='')
+        c.create_oval(18, 13, 26, 21, fill=PALETTE['green'], outline='')
         return c
 
     def _build_ui(self) -> None:
-        # 1. Top Header Bar
-        header = tk.Frame(self.root, bg=PALETTE['sidebar'], padx=18, pady=12)
+        # 1. Top Header Bar (Light Parchment)
+        header = tk.Frame(self.root, bg=PALETTE['sidebar'], padx=20, pady=14)
         header.pack(fill='x', side='top')
 
         h_left = tk.Frame(header, bg=PALETTE['sidebar'])
         h_left.pack(side='left')
-        self._build_logo(h_left).pack(side='left', padx=(0, 10))
+        self._build_logo(h_left).pack(side='left', padx=(0, 12))
         title_box = tk.Frame(h_left, bg=PALETTE['sidebar'])
         title_box.pack(side='left')
         tk.Label(title_box, text='Codex · AGY 协作台', font=FONT_TITLE, bg=PALETTE['sidebar'], fg=PALETTE['text']).pack(anchor='w')
@@ -461,7 +638,7 @@ class BridgeConsoleApp:
 
         self.daemon_pill = PillBadge(
             h_left, '检测后台...', bg_fill=PALETTE['elevated'], fg=PALETTE['muted'],
-            dot=PALETTE['muted'], bg_outer=PALETTE['sidebar'], height=26, pad_x=11,
+            dot=PALETTE['muted'], bg_outer=PALETTE['sidebar'], height=28, pad_x=12,
         )
         self.daemon_pill.pack(side='left', padx=(18, 0))
 
@@ -471,27 +648,27 @@ class BridgeConsoleApp:
 
         self.metric_pills: dict[str, PillBadge] = {}
         for key, label, bgf, fg in (
-            ('active', '进行中 0', '#142748', '#6DA8FF'),
-            ('completed', '完成 0', '#122B22', '#3EE08F'),
-            ('issue', '异常 0', '#2F1619', '#FF8A85'),
+            ('active', '进行中 0', '#E2ECF5', '#345B80'),
+            ('completed', '完成 0', '#E3EFE8', '#2E6A4E'),
+            ('issue', '异常 0', '#F6E5E6', '#9C4148'),
         ):
-            p = PillBadge(h_right, label, bg_fill=bgf, fg=fg, bg_outer=PALETTE['sidebar'], height=24, pad_x=9)
+            p = PillBadge(h_right, label, bg_fill=bgf, fg=fg, bg_outer=PALETTE['sidebar'], height=26, pad_x=10)
             p.pack(side='left', padx=(0, 6))
             self.metric_pills[key] = p
 
         tk.Frame(h_right, width=1, height=22, bg=PALETTE['border']).pack(side='left', padx=10)
 
         self.btn_daemon_toggle = RoundedButton(
-            h_right, '停止后台', command=self._on_toggle_daemon, variant='ghost', width=86, height=32, bg_outer=PALETTE['sidebar']
+            h_right, '停止后台', command=self._on_toggle_daemon, variant='tonal', width=88, height=34, bg_outer=PALETTE['sidebar']
         )
         self.btn_daemon_toggle.pack(side='left', padx=(0, 8))
 
         RoundedButton(
-            h_right, '刷新', command=self.refresh_now, variant='ghost', width=62, height=32, bg_outer=PALETTE['sidebar']
+            h_right, '刷新', command=self.refresh_now, variant='ghost', width=64, height=34, bg_outer=PALETTE['sidebar']
         ).pack(side='left', padx=(0, 8))
 
         RoundedButton(
-            h_right, '+ 新建任务', command=self._open_new_task_dialog, variant='primary', width=102, height=32, bg_outer=PALETTE['sidebar']
+            h_right, '+ 新建任务', command=self._open_new_task_dialog, variant='primary', width=106, height=34, bg_outer=PALETTE['sidebar']
         ).pack(side='left')
 
         tk.Frame(self.root, height=1, bg=PALETTE['border']).pack(fill='x')
@@ -508,16 +685,16 @@ class BridgeConsoleApp:
         left_ctrl = tk.Frame(left_col, bg=PALETTE['sidebar'], padx=14, pady=12)
         left_ctrl.pack(fill='x')
 
-        # Search bar
-        search_wrap = tk.Frame(
-            left_ctrl, bg=PALETTE['input'], padx=10, pady=6,
-            highlightthickness=1, highlightbackground=PALETTE['border'],
+        # Search bar (Smooth capsule search pill)
+        search_card = RoundedCard(
+            left_ctrl, bg_fill=PALETTE['field'], outline=PALETTE['border'],
+            radius=18, padx=14, pady=7, bg_outer=PALETTE['sidebar'], fixed_height=36,
         )
-        search_wrap.pack(fill='x', pady=(0, 10))
-        tk.Label(search_wrap, text='⌕', font=('Segoe UI Symbol', 10), bg=PALETTE['input'], fg=PALETTE['muted']).pack(side='left', padx=(0, 6))
+        search_card.pack(fill='x', pady=(0, 10))
+        tk.Label(search_card.body, text='⌕', font=('Segoe UI Symbol', 11), bg=PALETTE['field'], fg=PALETTE['muted']).pack(side='left', padx=(0, 8))
         ent_search = tk.Entry(
-            search_wrap, textvariable=self.search_var, bg=PALETTE['input'], fg=PALETTE['text'],
-            insertbackground=PALETTE['text'], relief='flat', bd=0, font=FONT_UI,
+            search_card.body, textvariable=self.search_var, bg=PALETTE['field'], fg=PALETTE['text'],
+            insertbackground=PALETTE['accent'], relief='flat', bd=0, font=FONT_UI,
         )
         ent_search.pack(side='left', fill='x', expand=True)
         self.search_var.trace_add('write', lambda *_: self._render_task_cards())
@@ -528,6 +705,8 @@ class BridgeConsoleApp:
             initial='',
             on_change=lambda _k: self.refresh_now(),
             bg_outer=PALETTE['sidebar'],
+            height=34,
+            expand=True,
         )
         self.filter_bar.pack(fill='x')
 
@@ -557,12 +736,13 @@ class BridgeConsoleApp:
         right_col = tk.Frame(body, bg=PALETTE['bg'], padx=22, pady=18)
         right_col.pack(side='left', fill='both', expand=True)
 
-        # Detail Header Card
-        self.detail_header = tk.Frame(
-            right_col, bg=PALETTE['card'], padx=18, pady=16,
-            highlightthickness=1, highlightbackground=PALETTE['border'],
+        # Detail Header Card (Smooth rounded porcelain card)
+        self.detail_header_card = RoundedCard(
+            right_col, bg_fill=PALETTE['card'], outline=PALETTE['border'],
+            radius=24, padx=22, pady=18, bg_outer=PALETTE['bg'],
         )
-        self.detail_header.pack(fill='x', pady=(0, 14))
+        self.detail_header_card.pack(fill='x', pady=(0, 14))
+        self.detail_header = self.detail_header_card.body
 
         top_row = tk.Frame(self.detail_header, bg=PALETTE['card'])
         top_row.pack(fill='x')
@@ -627,12 +807,13 @@ class BridgeConsoleApp:
         )
         self.btn_handover.pack(side='left')
 
-        # Detail Content Card with Segmented Tabs
-        content_card = tk.Frame(
-            right_col, bg=PALETTE['card'], padx=18, pady=14,
-            highlightthickness=1, highlightbackground=PALETTE['border'],
+        # Detail Content Card with Rounded Segmented Tabs
+        content_card_shell = RoundedCard(
+            right_col, bg_fill=PALETTE['card'], outline=PALETTE['border'],
+            radius=24, padx=22, pady=18, bg_outer=PALETTE['bg'], fixed_height=420,
         )
-        content_card.pack(fill='both', expand=True)
+        content_card_shell.pack(fill='both', expand=True)
+        content_card = content_card_shell.body
 
         tab_bar = tk.Frame(content_card, bg=PALETTE['card'])
         tab_bar.pack(fill='x', pady=(0, 12))
@@ -669,24 +850,30 @@ class BridgeConsoleApp:
         self.lbl_sync = tk.Label(foot, text='', font=FONT_MONO_SM, bg=PALETTE['sidebar'], fg=PALETTE['muted'])
         self.lbl_sync.pack(side='right')
 
-    def _make_code_view(self, parent) -> tuple[tk.Frame, tk.Text]:
-        wrap = tk.Frame(parent, bg=PALETTE['input'], highlightthickness=1, highlightbackground=PALETTE['border'])
-        txt = tk.Text(
-            wrap, wrap='word', bg=PALETTE['input'], fg=PALETTE['text'],
-            insertbackground=PALETTE['text'], selectbackground=PALETTE['card_sel'],
-            relief='flat', bd=0, font=FONT_CODE, padx=14, pady=12, spacing1=2, spacing3=2,
+    def _make_code_view(self, parent) -> tuple[RoundedCard, tk.Text]:
+        wrap = RoundedCard(
+            parent, bg_fill=PALETTE['input'], outline=PALETTE['border'],
+            radius=18, padx=12, pady=10, bg_outer=PALETTE['card'], fixed_height=320,
         )
-        sb = tk.Scrollbar(wrap, orient='vertical', command=txt.yview, width=8)
+        txt = tk.Text(
+            wrap.body, wrap='word', bg=PALETTE['input'], fg=PALETTE['text'],
+            insertbackground=PALETTE['text'], selectbackground=PALETTE['card_sel'],
+            relief='flat', bd=0, font=FONT_CODE, padx=8, pady=6, spacing1=2, spacing3=2,
+        )
+        sb = tk.Scrollbar(wrap.body, orient='vertical', command=txt.yview, width=8)
         txt.configure(yscrollcommand=sb.set, state='disabled')
         txt.pack(side='left', fill='both', expand=True)
         sb.pack(side='right', fill='y')
         return wrap, txt
 
-    def _make_timeline_view(self, parent) -> tuple[tk.Frame, tk.Canvas, tk.Frame, int]:
-        wrap = tk.Frame(parent, bg=PALETTE['input'], highlightthickness=1, highlightbackground=PALETTE['border'])
-        cv = tk.Canvas(wrap, bg=PALETTE['input'], highlightthickness=0, bd=0)
-        sb = tk.Scrollbar(wrap, orient='vertical', command=cv.yview, width=8)
-        inner = tk.Frame(cv, bg=PALETTE['input'], padx=16, pady=14)
+    def _make_timeline_view(self, parent) -> tuple[RoundedCard, tk.Canvas, tk.Frame, int]:
+        wrap = RoundedCard(
+            parent, bg_fill=PALETTE['input'], outline=PALETTE['border'],
+            radius=18, padx=12, pady=10, bg_outer=PALETTE['card'], fixed_height=320,
+        )
+        cv = tk.Canvas(wrap.body, bg=PALETTE['input'], highlightthickness=0, bd=0)
+        sb = tk.Scrollbar(wrap.body, orient='vertical', command=cv.yview, width=8)
+        inner = tk.Frame(cv, bg=PALETTE['input'], padx=12, pady=10)
         win_id = cv.create_window((0, 0), window=inner, anchor='nw')
         cv.configure(yscrollcommand=sb.set)
         cv.pack(side='left', fill='both', expand=True)
@@ -782,19 +969,19 @@ class BridgeConsoleApp:
                 det = '独立常驻' if d.get('detached_from_job', 1) else '宿主内'
                 self.daemon_pill.update_badge(
                     f"后台在线 · PID {d['pid']} · {det}",
-                    bg_fill='#122B22', fg='#3EE08F', dot='#2ECC71',
+                    bg_fill='#E3EFE8', fg='#2E6A4E', dot='#579876',
                 )
                 self.btn_daemon_toggle.set_text('停止后台')
             else:
                 self.daemon_pill.update_badge(
-                    '后台已停止', bg_fill='#2F1619', fg='#FF8A85', dot='#E5534B',
+                    '后台已停止', bg_fill='#F6E5E6', fg='#9C4148', dot='#C86A71',
                 )
                 self.btn_daemon_toggle.set_text('启动后台')
 
             c = snap['counts']
-            self.metric_pills['active'].update_badge(f"进行中 {c['active']}", bg_fill='#142748', fg='#6DA8FF')
-            self.metric_pills['completed'].update_badge(f"完成 {c['completed']}", bg_fill='#122B22', fg='#3EE08F')
-            self.metric_pills['issue'].update_badge(f"异常 {c['issue']}", bg_fill='#2F1619', fg='#FF8A85')
+            self.metric_pills['active'].update_badge(f"进行中 {c['active']}", bg_fill='#E2ECF5', fg='#345B80')
+            self.metric_pills['completed'].update_badge(f"完成 {c['completed']}", bg_fill='#E3EFE8', fg='#2E6A4E')
+            self.metric_pills['issue'].update_badge(f"异常 {c['issue']}", bg_fill='#F6E5E6', fg='#9C4148')
 
             self._last_tasks = snap['tasks']
             self._render_task_cards()
@@ -815,10 +1002,13 @@ class BridgeConsoleApp:
 
     def _render_task_cards(self) -> None:
         tasks = self._filtered_tasks()
-        for child in self.cards_host.winfo_children():
-            child.destroy()
-
         if not tasks:
+            empty_sig = ('empty',)
+            if self._last_cards_sig == empty_sig:
+                return
+            self._last_cards_sig = empty_sig
+            for child in self.cards_host.winfo_children():
+                child.destroy()
             tk.Label(
                 self.cards_host, text='暂无匹配的任务记录', font=FONT_UI,
                 bg=PALETTE['sidebar'], fg=PALETTE['muted'], pady=48,
@@ -831,39 +1021,53 @@ class BridgeConsoleApp:
         if not self.selected_tid or self.selected_tid not in ids:
             self.selected_tid = tasks[0]['task_id']
 
-        for t in tasks:
-            self._create_task_card(t, selected=(t['task_id'] == self.selected_tid))
+        cards_sig = (
+            self.selected_tid,
+            tuple(
+                (
+                    t['task_id'], t['status'], t['target'],
+                    t['commander'], t['commander_version'],
+                    t['updated_at'], t['error_summary'],
+                    (t['result_text'] or '')[:60], (t['prompt'] or '')[:60],
+                )
+                for t in tasks
+            ),
+        )
+        if cards_sig != self._last_cards_sig:
+            self._last_cards_sig = cards_sig
+            for child in self.cards_host.winfo_children():
+                child.destroy()
+            for t in tasks:
+                self._create_task_card(t, selected=(t['task_id'] == self.selected_tid))
 
         if self.selected_tid:
             self._load_detail(self.selected_tid)
 
     def _create_task_card(self, t: dict, *, selected: bool) -> None:
         tid = t['task_id']
-        st_label, st_bg, st_fg, st_dot = STATUS_META.get(t['status'], (t['status'], '#1E2430', '#C2CCE0', '#7B879E'))
-        tg_label, tg_bg, tg_fg = TARGET_META.get(t['target'], (t['target'].upper(), '#1E2430', '#C2CCE0'))
+        st_label, st_bg, st_fg, st_dot = STATUS_META.get(t['status'], (t['status'], '#ECE8E0', '#525B6B', '#7D8492'))
+        tg_label, tg_bg, tg_fg = TARGET_META.get(t['target'], (t['target'].upper(), '#ECE8E0', '#525B6B'))
 
         bg = PALETTE['card_sel'] if selected else PALETTE['card']
-        bd = PALETTE['accent'] if selected else PALETTE['border']
+        bd = PALETTE['border_hi'] if selected else PALETTE['border']
+        title_fg = PALETTE['on_primary_container'] if selected else PALETTE['text']
+        sub_fg = '#3F4C5E' if selected else PALETTE['text_sub']
+        meta_fg = '#647488' if selected else PALETTE['muted']
 
-        card = tk.Frame(
-            self.cards_host, bg=bg, cursor='hand2',
-            highlightthickness=1, highlightbackground=bd,
+        card = RoundedCard(
+            self.cards_host, bg_fill=bg, outline=bd,
+            radius=20, padx=15, pady=12, bg_outer=PALETTE['sidebar'],
         )
+        card.configure(cursor='hand2')
         card.pack(fill='x', pady=(0, 8))
-
-        # Left 3px accent strip
-        strip = tk.Frame(card, bg=st_dot, width=3)
-        strip.pack(side='left', fill='y')
-
-        inner = tk.Frame(card, bg=bg, padx=11, pady=9)
-        inner.pack(side='left', fill='both', expand=True)
+        inner = card.body
 
         # Row 1: target pill + task_id + status pill
         r1 = tk.Frame(inner, bg=bg)
         r1.pack(fill='x')
         p_tg = PillBadge(r1, tg_label, bg_fill=tg_bg, fg=tg_fg, bg_outer=bg, height=20, pad_x=7)
         p_tg.pack(side='left', padx=(0, 7))
-        l_tid = tk.Label(r1, text=tid, font=FONT_MONO, bg=bg, fg=PALETTE['text'])
+        l_tid = tk.Label(r1, text=tid, font=FONT_MONO, bg=bg, fg=title_fg)
         l_tid.pack(side='left')
         p_st = PillBadge(r1, st_label, bg_fill=st_bg, fg=st_fg, dot=st_dot, bg_outer=bg, height=20, pad_x=7)
         p_st.pack(side='right')
@@ -872,15 +1076,15 @@ class BridgeConsoleApp:
         raw_prev = (t['error_summary'] or t['result_text'] or t['prompt']).replace('\n', ' ').strip()
         if len(raw_prev) > 46:
             raw_prev = raw_prev[:45] + '…'
-        l_prev = tk.Label(inner, text=raw_prev or '(空)', font=FONT_UI, bg=bg, fg=PALETTE['text_sub'], anchor='w')
-        l_prev.pack(fill='x', pady=(6, 4))
+        l_prev = tk.Label(inner, text=raw_prev or '(空)', font=FONT_UI, bg=bg, fg=sub_fg, anchor='w')
+        l_prev.pack(fill='x', pady=(7, 5))
 
         # Row 3: commander + timestamp
         r3 = tk.Frame(inner, bg=bg)
         r3.pack(fill='x')
-        l_cmd = tk.Label(r3, text=f"主控 {t['commander']} · v{t['commander_version']}", font=FONT_UI_SM, bg=bg, fg=PALETTE['muted'])
+        l_cmd = tk.Label(r3, text=f"主控 {t['commander']} · v{t['commander_version']}", font=FONT_UI_SM, bg=bg, fg=meta_fg)
         l_cmd.pack(side='left')
-        l_tm = tk.Label(r3, text=fmt_short_time(t['updated_at']), font=FONT_MONO_SM, bg=bg, fg=PALETTE['muted'])
+        l_tm = tk.Label(r3, text=fmt_short_time(t['updated_at']), font=FONT_MONO_SM, bg=bg, fg=meta_fg)
         l_tm.pack(side='right')
 
         widgets = (card, inner, r1, l_tid, l_prev, r3, l_cmd, l_tm, p_tg, p_st)
@@ -892,14 +1096,16 @@ class BridgeConsoleApp:
 
         def on_enter(_e):
             if not selected:
-                for w in (card, inner, r1, l_tid, l_prev, r3, l_cmd, l_tm):
+                card.set_style(bg_fill=PALETTE['card_hover'], outline=PALETTE['border_hi'])
+                for w in (r1, l_tid, l_prev, r3, l_cmd, l_tm):
                     w.configure(bg=PALETTE['card_hover'])
                 p_tg.configure(bg=PALETTE['card_hover'])
                 p_st.configure(bg=PALETTE['card_hover'])
 
         def on_leave(_e):
             if not selected:
-                for w in (card, inner, r1, l_tid, l_prev, r3, l_cmd, l_tm):
+                card.set_style(bg_fill=PALETTE['card'], outline=PALETTE['border'])
+                for w in (r1, l_tid, l_prev, r3, l_cmd, l_tm):
                     w.configure(bg=PALETTE['card'])
                 p_tg.configure(bg=PALETTE['card'])
                 p_st.configure(bg=PALETTE['card'])
@@ -911,6 +1117,7 @@ class BridgeConsoleApp:
 
     def _clear_detail(self) -> None:
         self._last_detail = None
+        self._last_detail_sig = None
         self.lbl_tid.configure(text='暂无选中任务')
         self.detail_status_pill.update_badge('-', bg_fill=PALETTE['elevated'], fg=PALETTE['muted'])
         self.detail_target_pill.update_badge('-', bg_fill=PALETTE['elevated'], fg=PALETTE['muted'])
@@ -933,8 +1140,19 @@ class BridgeConsoleApp:
         t = detail['task']
         events = detail['events']
 
-        st_label, st_bg, st_fg, st_dot = STATUS_META.get(t['status'], (t['status'], '#1E2430', '#C2CCE0', '#7B879E'))
-        tg_label, tg_bg, tg_fg = TARGET_META.get(t['target'], (t['target'].upper(), '#1E2430', '#C2CCE0'))
+        detail_sig = (
+            t['task_id'], t['status'], t['target'],
+            t['commander'], t['commander_version'],
+            t['updated_at'], t['result_session_id'], t['session_id'],
+            t['error_summary'], t['result_text'], t['prompt'],
+            len(events), (events[-1]['seq'] if events else 0),
+        )
+        if detail_sig == self._last_detail_sig:
+            return
+        self._last_detail_sig = detail_sig
+
+        st_label, st_bg, st_fg, st_dot = STATUS_META.get(t['status'], (t['status'], '#ECE8E0', '#525B6B', '#7D8492'))
+        tg_label, tg_bg, tg_fg = TARGET_META.get(t['target'], (t['target'].upper(), '#ECE8E0', '#525B6B'))
 
         self.lbl_tid.configure(text=t['task_id'])
         self.detail_status_pill.update_badge(st_label, bg_fill=st_bg, fg=st_fg, dot=st_dot)
@@ -984,8 +1202,12 @@ class BridgeConsoleApp:
                 rail.create_line(11, 16, 11, 42, fill=PALETTE['border_hi'], width=2)
             rail.create_oval(6, 5, 16, 15, fill=dot_col, outline='')
 
-            body = tk.Frame(row, bg=PALETTE['card'], padx=12, pady=8, highlightthickness=1, highlightbackground=PALETTE['border'])
-            body.pack(side='left', fill='x', expand=True)
+            body_card = RoundedCard(
+                row, bg_fill=PALETTE['card'], outline=PALETTE['border'],
+                radius=18, padx=16, pady=10, bg_outer=PALETTE['input'],
+            )
+            body_card.pack(side='left', fill='x', expand=True)
+            body = body_card.body
 
             top = tk.Frame(body, bg=PALETTE['card'])
             top.pack(fill='x')
@@ -1077,11 +1299,14 @@ class BridgeConsoleApp:
         r2.pack(fill='x', pady=(0, 12))
         tk.Label(r2, text='工作目录', font=FONT_UI_SM, bg=PALETTE['sidebar'], fg=PALETTE['muted']).pack(side='left', padx=(0, 10))
         cwd_var = tk.StringVar(value=str(self.ctrl.authorized_root))
-        cwd_box = tk.Frame(r2, bg=PALETTE['input'], padx=8, pady=5, highlightthickness=1, highlightbackground=PALETTE['border'])
+        cwd_box = RoundedCard(
+            r2, bg_fill=PALETTE['field'], outline=PALETTE['border'],
+            radius=16, padx=12, pady=6, bg_outer=PALETTE['sidebar'], fixed_height=34,
+        )
         cwd_box.pack(side='left', fill='x', expand=True, padx=(0, 8))
         tk.Entry(
-            cwd_box, textvariable=cwd_var, bg=PALETTE['input'], fg=PALETTE['text'],
-            insertbackground=PALETTE['text'], relief='flat', bd=0, font=FONT_MONO,
+            cwd_box.body, textvariable=cwd_var, bg=PALETTE['field'], fg=PALETTE['text'],
+            insertbackground=PALETTE['accent'], relief='flat', bd=0, font=FONT_MONO,
         ).pack(fill='x')
 
         def pick_dir():
@@ -1089,18 +1314,21 @@ class BridgeConsoleApp:
             if chosen:
                 cwd_var.set(chosen)
 
-        RoundedButton(r2, '浏览...', command=pick_dir, width=72, height=30, bg_outer=PALETTE['sidebar']).pack(side='left')
+        RoundedButton(r2, '浏览...', command=pick_dir, width=72, height=32, bg_outer=PALETTE['sidebar']).pack(side='left')
 
         tk.Label(
             wrap, text=f'任务指令（授权目录上限：{self.ctrl.authorized_root}）',
             font=FONT_UI_SM, bg=PALETTE['sidebar'], fg=PALETTE['muted'],
         ).pack(anchor='w', pady=(0, 6))
-        tbox = tk.Frame(wrap, bg=PALETTE['input'], highlightthickness=1, highlightbackground=PALETTE['border'])
+        tbox = RoundedCard(
+            wrap, bg_fill=PALETTE['field'], outline=PALETTE['border'],
+            radius=14, padx=10, pady=8, bg_outer=PALETTE['sidebar'], fixed_height=170,
+        )
         tbox.pack(fill='both', expand=True, pady=(0, 14))
         txt = tk.Text(
-            tbox, height=8, wrap='word', bg=PALETTE['input'], fg=PALETTE['text'],
-            insertbackground=PALETTE['text'], selectbackground=PALETTE['card_sel'],
-            relief='flat', bd=0, font=FONT_CODE, padx=10, pady=8,
+            tbox.body, height=8, wrap='word', bg=PALETTE['field'], fg=PALETTE['text'],
+            insertbackground=PALETTE['accent'], selectbackground=PALETTE['card_sel'],
+            relief='flat', bd=0, font=FONT_CODE, padx=4, pady=2,
         )
         txt.pack(fill='both', expand=True)
         txt.focus_set()

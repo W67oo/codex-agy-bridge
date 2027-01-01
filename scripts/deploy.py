@@ -180,9 +180,12 @@ def do_apply(
         canon_ctrl = control_dir.resolve()
         canon_root = canonicalize_local_dir(authorized_root, forbidden_overlap=[canon_install, canon_ctrl])
     else:
+        from security import assert_no_reparse_segments
+
         install_dir.mkdir(parents=True, exist_ok=True)
         control_dir.mkdir(parents=True, exist_ok=True)
-        canon_install = canonicalize_local_dir(str(install_dir), forbidden_overlap=[])
+        canon_install = install_dir.resolve()
+        assert_no_reparse_segments(canon_install)
         canon_ctrl = canonicalize_local_dir(str(control_dir), forbidden_overlap=[canon_install])
         canon_root = canonicalize_local_dir(authorized_root, forbidden_overlap=[canon_install, canon_ctrl])
 

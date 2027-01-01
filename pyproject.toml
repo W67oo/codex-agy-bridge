@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "codex-agy-bridge"
-version = "0.2.0"
+version = "0.2.1"
 description = "Hardened Windows bidirectional MCP bridge, resident task daemon, CLI, and native desktop GUI for OpenAI Codex CLI and Google Antigravity (AGY CLI)."
 readme = "README.md"
 license = { text = "MIT" }
