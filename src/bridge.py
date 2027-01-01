@@ -714,6 +714,9 @@ def build_server(runtime: BridgeRuntime) -> FastMCP:
                 '`wait_sec` (default 60; 0 for immediate async), and `idempotency_key`.'
             ),
         )
+        if (runtime.control_dir / 'desktop-sessions.json').is_file():
+            from desktop_sessions import register
+            register(app, runtime)
         app.add_tool(task_status, name='task_status', description='Inspect real task status, result, error, and incremental events.')
         app.add_tool(task_list, name='task_list', description='List recent bridge tasks across clients.')
         app.add_tool(task_cancel, name='task_cancel', description='Revoke and cancel a task owned by the current commander.')

@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC_DIR = ROOT / 'src'
 MODULES = (
     'bridge.py',
+    'desktop_sessions.py',
     'cli.py',
     'daemon.py',
     'gui.py',

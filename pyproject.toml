@@ -23,6 +23,7 @@ codex-agy-gui = "gui:main"
 package-dir = { "" = "src" }
 py-modules = [
     "bridge",
+    "desktop_sessions",
     "cli",
     "daemon",
     "gui",
