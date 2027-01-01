@@ -69,6 +69,26 @@ codex-agy-bridge/
 
 ## 一键安装（推荐）
 
+### 方式 A：免克隆直接从 GitHub Release 安装（推荐）
+
+下载 Release 中的 `install.ps1` 并执行（脚本会自动拉取对应版本的发布包、校验 `.sha256` 指纹后部署，并在结束时清理临时文件）：
+
+```powershell
+# 下载最新 Release 的安装脚本
+Invoke-WebRequest -Uri "https://github.com/W67oo/codex-agy-bridge/releases/latest/download/install.ps1" -OutFile ".\install.ps1"
+
+# 先预览（只读零写入）
+.\install.ps1 -AuthorizedRoot "D:\YourWorkspace" -DryRun
+
+# 正式安装（自动安装 mcp、写入双端配置并启动常驻后台）
+.\install.ps1 -AuthorizedRoot "D:\YourWorkspace" -InstallDeps -StartDaemon
+
+# 也可指定版本号
+.\install.ps1 -Version "v0.2.0" -AuthorizedRoot "D:\YourWorkspace" -InstallDeps
+```
+
+### 方式 B：从本地仓库安装
+
 在仓库根目录打开 PowerShell：
 
 1. **先预览（只读零写入）**：
@@ -88,6 +108,8 @@ codex-agy-bridge/
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `-AuthorizedRoot` | 必填（留空会交互询问） | 允许桥接器访问的工作区根目录，不能与安装/控制目录重叠 |
+| `-Version` | `latest` | 独立运行（免克隆）时要下载的 GitHub Release 标签，如 `v0.2.0` |
+| `-Repo` | `W67oo/codex-agy-bridge` | 独立运行时的 GitHub 仓库路径 |
 | `-InstallDir` | `%LOCALAPPDATA%\CodexAgyBridge` | 桥接器模块安装目录 |
 | `-ControlDir` | `%LOCALAPPDATA%\CodexAgyBridgeControl` | 控制库（SQLite）与会话状态目录 |
 | `-Python` | 自动查找 `python` / `py -3` | 指定 Python 3.12+ 可执行文件路径 |

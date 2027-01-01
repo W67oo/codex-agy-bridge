@@ -3,21 +3,28 @@
     One-command Windows installer for codex-agy-bridge.
 
 .DESCRIPTION
-    Checks environment prerequisites (Python 3.12+, mcp package, standalone AGY/Codex
-    CLI binaries and their pinned SHA-256 fingerprints), optionally installs the mcp
-    dependency, deploys the bridge modules and MCP configs via scripts\deploy.py,
-    and optionally starts the resident daemon.
+    Works both from a local git clone and standalone (auto-downloading the specified
+    GitHub Release archive and verifying its SHA-256 checksum). Checks prerequisites
+    (Python 3.12+, mcp package, standalone AGY/Codex CLI binaries and pinned SHA-256
+    fingerprints), optionally installs mcp, deploys via scripts\deploy.py, and
+    optionally starts the resident daemon.
 
 .EXAMPLE
     .\scripts\install.ps1 -AuthorizedRoot "D:\YourWorkspace" -DryRun
 
 .EXAMPLE
     .\scripts\install.ps1 -AuthorizedRoot "D:\YourWorkspace" -InstallDeps -StartDaemon
+
+.EXAMPLE
+    .\install.ps1 -Version "v0.2.0" -AuthorizedRoot "D:\YourWorkspace" -InstallDeps
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $false)]
     [string]$AuthorizedRoot,
+
+    [string]$Version = 'latest',
+    [string]$Repo = 'W67oo/codex-agy-bridge',
 
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'CodexAgyBridge'),
     [string]$ControlDir = (Join-Path $env:LOCALAPPDATA 'CodexAgyBridgeControl'),
@@ -80,8 +87,67 @@ function Resolve-PythonExecutable([string]$Requested) {
     throw "Python 3.12+ was not found in PATH. Install Python 3.12+ or pass -Python <path>."
 }
 
-$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$DeployPy = Join-Path $PSScriptRoot 'deploy.py'
+function Get-ReleaseBundle([string]$RepoSlug, [string]$Tag, [string]$DestDir) {
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    } catch { }
+    $headers = @{ 'User-Agent' = 'codex-agy-bridge-installer' }
+    if (-not $Tag -or $Tag -eq 'latest') {
+        $apiUrl = "https://api.github.com/repos/$RepoSlug/releases/latest"
+        Write-Step "Resolving latest release from $apiUrl ..."
+        $rel = Invoke-RestMethod -Uri $apiUrl -Headers $headers
+        $Tag = $rel.tag_name
+        if (-not $Tag) {
+            throw "Could not resolve latest release tag from $RepoSlug."
+        }
+    }
+
+    $assetName = "codex-agy-bridge-$Tag.zip"
+    $baseUrl = "https://github.com/$RepoSlug/releases/download/$Tag"
+    $zipPath = Join-Path $DestDir $assetName
+    $shaPath = "$zipPath.sha256"
+
+    Write-Step "Downloading $assetName ($Tag)..."
+    Invoke-WebRequest -Uri "$baseUrl/$assetName" -OutFile $zipPath -Headers $headers -UseBasicParsing
+    Invoke-WebRequest -Uri "$baseUrl/$assetName.sha256" -OutFile $shaPath -Headers $headers -UseBasicParsing
+
+    $expectedLine = (Get-Content -LiteralPath $shaPath -Raw).Trim()
+    $expectedHash = ($expectedLine -split '\s+')[0].ToLowerInvariant()
+    if ($expectedHash -notmatch '^[0-9a-f]{64}$') {
+        throw "Invalid SHA-256 file downloaded from $baseUrl/$assetName.sha256"
+    }
+    $actualHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualHash -ne $expectedHash) {
+        throw "SHA-256 mismatch for $assetName (expected $expectedHash, got $actualHash)"
+    }
+    Write-Ok "Verified $assetName SHA-256 ($($actualHash.Substring(0, 12)))"
+
+    $extractDir = Join-Path $DestDir 'bundle'
+    Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir -Force
+    $deployPath = Join-Path $extractDir 'scripts\deploy.py'
+    if (-not (Test-Path -LiteralPath $deployPath)) {
+        throw "Release archive is missing scripts\deploy.py"
+    }
+    return $extractDir
+}
+
+$TempBundleDir = $null
+$RepoRoot = $null
+$LocalScriptDir = $PSScriptRoot
+if ($LocalScriptDir) {
+    $CandidateDeploy = Join-Path $LocalScriptDir 'deploy.py'
+    if (Test-Path -LiteralPath $CandidateDeploy) {
+        $RepoRoot = (Resolve-Path (Join-Path $LocalScriptDir '..')).Path
+    }
+}
+
+try {
+if (-not $RepoRoot) {
+    $TempBundleDir = Join-Path ([System.IO.Path]::GetTempPath()) ("codex-agy-bridge-install-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Path $TempBundleDir -Force | Out-Null
+    $RepoRoot = Get-ReleaseBundle -RepoSlug $Repo -Tag $Version -DestDir $TempBundleDir
+}
+$DeployPy = Join-Path $RepoRoot 'scripts\deploy.py'
 if (-not (Test-Path -LiteralPath $DeployPy)) {
     throw "Missing deploy helper: $DeployPy"
 }
@@ -199,4 +265,13 @@ Write-Host "Next steps:"
 Write-Host "  1. Restart AGY and/or Codex so the updated MCP config is loaded."
 Write-Host "  2. Start daemon : `"$PyExe`" -I -B -X utf8 `"$CliPy`" daemon start"
 Write-Host "  3. Open GUI     : `"$PyExe`" -I -B -X utf8 `"$CliPy`" gui"
-Write-Host "  4. Roll back    : `"$PyExe`" `"$DeployPy`" rollback <backup-deploy-timestamp-dir>"
+if ($TempBundleDir) {
+    Write-Host "  4. Roll back    : python scripts\deploy.py rollback <backup-deploy-timestamp-dir> (from repo/release zip)"
+} else {
+    Write-Host "  4. Roll back    : `"$PyExe`" `"$DeployPy`" rollback <backup-deploy-timestamp-dir>"
+}
+} finally {
+    if ($TempBundleDir -and (Test-Path -LiteralPath $TempBundleDir)) {
+        Remove-Item -LiteralPath $TempBundleDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
